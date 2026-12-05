@@ -27,6 +27,7 @@ const _saveQueue = new Map();
 export async function saveSessionFile(file_id, payload, useKeepalive = false) {
     const ctx = SillyTavern.getContext();
     try {
+        if (payload?.chat_id_reference === 'default') return false;
         const jsonStr = JSON.stringify(payload);
         const b64 = btoa(unescape(encodeURIComponent(jsonStr)));
         const res = await fetch('/api/files/upload', {
@@ -93,15 +94,19 @@ export async function initChatBucket({ forceReset = false } = {}) {
     if (!ctx.chatMetadata) ctx.chatMetadata = {};
     const { charId, chatId } = getBindingKey();
 
+    if (chatId === 'default') {
+        _currentSessionFileId = null;
+        _inMemoryBucket = { activeSessionId: null, sessions: [] };
+        return;
+    }
+
     if (forceReset) {
         const prevMeta = ctx.chatMetadata.st_copilot || null;
-        const freshId = `copilot_sess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.json`;
-        ctx.chatMetadata.st_copilot = { format: 'v4', file_id: freshId, chat_id: chatId };
+        ctx.chatMetadata.st_copilot = { format: 'v4', file_id: null, chat_id: chatId };
         if (typeof ctx.saveMetadata === 'function') ctx.saveMetadata();
-        _currentSessionFileId = freshId;
+        _currentSessionFileId = null;
         _inMemoryBucket = { activeSessionId: null, sessions: [] };
-        await commitBucketChanges(true);
-        dbgAdd('SESSION_FORCE_RESET', { charId, chatId, prevFileId: prevMeta?.file_id || null, newFileId: freshId });
+        dbgAdd('SESSION_FORCE_RESET', { charId, chatId, prevFileId: prevMeta?.file_id || null, newFileId: null });
         return;
     }
 
@@ -121,40 +126,53 @@ export async function initChatBucket({ forceReset = false } = {}) {
             payload = await loadSessionFile(targetFileId);
         } else {
             dbgAdd('STORAGE_CHAT_BRANCH_DETECTED', { oldChatId: meta.chat_id, newChatId: chatId });
-            payload = await loadSessionFile(meta.file_id);
-            targetFileId = `copilot_sess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.json`;
-
-            if (payload && payload !== false) {
-                await saveSessionFile(targetFileId, payload);
+            const referencedPayload = await loadSessionFile(meta.file_id);
+            if (referencedPayload && referencedPayload !== false && referencedPayload.chat_id_reference === chatId) {
+                targetFileId = meta.file_id;
+                payload = referencedPayload;
             }
-
-            ctx.chatMetadata.st_copilot = { format: 'v4', file_id: targetFileId, chat_id: chatId };
-            if (typeof ctx.saveMetadata === 'function') ctx.saveMetadata();
         }
-    } else {
-        targetFileId = `copilot_sess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.json`;
-        dbgAdd('STORAGE_MIGRATION_V4_INIT', { targetFileId });
+    }
 
+    if (!targetFileId) {
         const safeChatId = chatId.replace(/[^a-zA-Z0-9_-]/g, '_');
-        payload = await loadSessionFile(`copilot_sess_${safeChatId}.json`);
-
-        if (!payload && meta && meta.file_id && meta.format !== 'v4') {
-            payload = await loadSessionFile(meta.file_id);
+        const legacyFileId = `copilot_sess_${safeChatId}.json`;
+        const legacyPayload = await loadSessionFile(legacyFileId);
+        if (legacyPayload && legacyPayload !== false && (!legacyPayload.chat_id_reference || legacyPayload.chat_id_reference === chatId)) {
+            targetFileId = legacyFileId;
+            payload = legacyPayload;
+        } else if (legacyPayload === false) {
+            targetFileId = legacyFileId;
+            payload = false;
         }
+    }
 
-        if (!payload) {
-            const s = getSettings();
-            if (s.sessions && s.sessions[charId]) {
-                if (s.sessions[charId][chatId] && s.sessions[charId][chatId].sessions?.length > 0) {
-                    payload = { bucket: { ...s.sessions[charId][chatId] } };
-                    delete s.sessions[charId][chatId]; saveSettings();
-                } else if (s.sessions[charId]['unified'] && s.sessions[charId]['unified'].sessions?.length > 0) {
-                    payload = { bucket: { ...s.sessions[charId]['unified'] } };
-                    delete s.sessions[charId]['unified']; saveSettings();
-                }
+    if (!payload && !targetFileId && meta && meta.file_id && meta.format !== 'v4') {
+        const oldPayload = await loadSessionFile(meta.file_id);
+        if (oldPayload && oldPayload !== false && (!oldPayload.chat_id_reference || oldPayload.chat_id_reference === chatId)) {
+            targetFileId = meta.file_id;
+            payload = oldPayload;
+        } else if (oldPayload === false) {
+            targetFileId = meta.file_id;
+            payload = false;
+        }
+    }
+
+    if (payload == null) {
+        dbgAdd('STORAGE_MIGRATION_V4_INIT', { targetFileId });
+        const s = getSettings();
+        if (s.sessions && s.sessions[charId]) {
+            if (s.sessions[charId][chatId] && s.sessions[charId][chatId].sessions?.length > 0) {
+                payload = { bucket: { ...s.sessions[charId][chatId] } };
+                delete s.sessions[charId][chatId]; saveSettings();
+            } else if (s.sessions[charId]['unified'] && s.sessions[charId]['unified'].sessions?.length > 0) {
+                payload = { bucket: { ...s.sessions[charId]['unified'] } };
+                delete s.sessions[charId]['unified']; saveSettings();
             }
         }
+    }
 
+    if (meta?.format !== 'v4' || meta.chat_id !== chatId || meta.file_id !== targetFileId) {
         ctx.chatMetadata.st_copilot = { format: 'v4', file_id: targetFileId, chat_id: chatId };
         if (typeof ctx.saveMetadata === 'function') ctx.saveMetadata();
     }
@@ -163,14 +181,11 @@ export async function initChatBucket({ forceReset = false } = {}) {
 
     if (payload === false) {
         dbgAdd('STORAGE_LOAD_CORRUPTED_RECOVERY', { brokenFileId: targetFileId, charId, chatId });
-        const recoveryFileId = `copilot_sess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.json`;
-        ctx.chatMetadata.st_copilot = { format: 'v4', file_id: recoveryFileId, chat_id: chatId, recoveredFrom: targetFileId };
+        ctx.chatMetadata.st_copilot = { format: 'v4', file_id: null, chat_id: chatId, recoveredFrom: targetFileId };
         if (typeof ctx.saveMetadata === 'function') ctx.saveMetadata();
 
-        targetFileId = recoveryFileId;
         _inMemoryBucket = { activeSessionId: null, sessions: [] };
-        _currentSessionFileId = targetFileId;
-        await commitBucketChanges(true);
+        _currentSessionFileId = null;
 
         toastr.error('Copilot session file was corrupted and could not be recovered. Started a fresh session storage for this chat; the broken file was kept on disk for manual recovery.', EXT_DISPLAY, { timeOut: 15000 });
         return;
@@ -190,11 +205,21 @@ export async function initChatBucket({ forceReset = false } = {}) {
 }
 
 export async function commitBucketChanges(force = false) {
-    const fileName = _currentSessionFileId;
-    if (!fileName) return;
-
     const { chatId } = getBindingKey();
+    if (chatId === 'default') return;
+
     const snapshot = JSON.parse(JSON.stringify(_inMemoryBucket));
+    if (!snapshot.sessions.some(session => Array.isArray(session.messages) && session.messages.length > 0)) return;
+
+    let fileName = _currentSessionFileId;
+    if (!fileName) {
+        fileName = `copilot_sess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.json`;
+        _currentSessionFileId = fileName;
+        const ctx = SillyTavern.getContext();
+        if (!ctx.chatMetadata) ctx.chatMetadata = {};
+        ctx.chatMetadata.st_copilot = { format: 'v4', file_id: fileName, chat_id: chatId };
+        if (typeof ctx.saveMetadata === 'function') ctx.saveMetadata();
+    }
 
     const payloadToSave = {
         _version: 4,
