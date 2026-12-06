@@ -657,8 +657,8 @@ details.scp-reasoning-block[open] .scp-reasoning-summary::before { transform: ro
         transform: none !important;
     }
 
-    /* Context modal - full screen */
-    .scp-modal {
+    /* Legacy full-screen dialogs; the context inspector sizes its own overlay. */
+    .scp-modal:not(#scp-ctx-modal .scp-modal) {
         position: fixed !important;
         top: 0 !important;
         left: 0 !important;
@@ -672,7 +672,7 @@ details.scp-reasoning-block[open] .scp-reasoning-summary::before { transform: ro
         flex-direction: column !important;
         overflow: hidden !important;
     }
-    .scp-modal-body {
+    .scp-modal-body:not(#scp-ctx-modal .scp-modal-body) {
         flex: 1 !important;
         overflow-y: auto !important;
     }

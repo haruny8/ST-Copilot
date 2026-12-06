@@ -43,7 +43,7 @@
 
 import { EXT_DISPLAY, WIN_ID, ICON_STORAGE_KEY, THEME_PRESETS, THEME_VAR_DEFS, THEME_CSS_MAP } from '../constants.js';
 import { DEFAULT_SYSTEM_PROMPT } from '../default-prompts.js';
-import { $, escHtml, showCustomDialog } from '../utils/util-dom.js';
+import { $, copyText, escHtml, showCustomDialog } from '../utils/util-dom.js';
 import { getBindingKey } from '../utils/util-st.js';
 import { COLOR_KEYS, showColorPicker } from '../utils/util-colorpicker.js';
 import { isCopilotActive, setCopilotActive, getWindowEl, setWindowEl, getIconEl, setIconEl, getModalEl } from '../state.js';
@@ -51,7 +51,7 @@ import { getSettings, saveSettings } from '../settings.js';
 import { getEffectiveSettings, getCurrentSession } from '../session.js';
 import {
     assembleMessages, getLastInspectorMessages, setLastInspectorMessages,
-    buildContextInspectorHTML,
+    buildContextInspectorHTML, formatPayloadAsText,
 } from '../api.js';
 import {
     getPendingAttachments, processAttachmentsBeforeSend, addAttachments, _fileToDataUrl,
@@ -122,7 +122,7 @@ function _highlightContextSearchMatches(container, query) {
     const queryLower = query.toLocaleLowerCase();
     const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
         acceptNode(node) {
-            return node.parentElement?.closest('.scp-ctx-search-match') || !node.nodeValue.trim()
+            return node.parentElement?.closest('.scp-ctx-search-match, .scp-ctx-token') || !node.nodeValue.trim()
                 ? NodeFilter.FILTER_REJECT
                 : NodeFilter.FILTER_ACCEPT;
         },
@@ -155,6 +155,15 @@ function _highlightContextSearchMatches(container, query) {
     return matches;
 }
 
+function scrollToContextMatch(container, match) {
+    const pane = container.getBoundingClientRect();
+    const result = match.getBoundingClientRect();
+    container.scrollTo({
+        top: container.scrollTop + result.top - pane.top - (pane.height - result.height) / 2,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+}
+
 export function refreshContextSearch({ focusCurrent = false } = {}) {
     const input = document.getElementById('scp-ctx-search-input');
     const query = input?.value.trim() || '';
@@ -177,7 +186,7 @@ export function refreshContextSearch({ focusCurrent = false } = {}) {
     if (matches.length) {
         _contextSearchMatchIndex = 0;
         matches[0].classList.add('scp-ctx-search-match-active');
-        if (focusCurrent) matches[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+        if (focusCurrent) scrollToContextMatch(container, matches[0]);
     }
     _updateContextSearchCount(matches.length);
 }
@@ -194,7 +203,7 @@ export function moveContextSearchMatch(direction) {
     _contextSearchMatchIndex = (_contextSearchMatchIndex + direction + matches.length) % matches.length;
     const match = matches[_contextSearchMatchIndex];
     match.classList.add('scp-ctx-search-match-active');
-    match.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    scrollToContextMatch(container, match);
     _updateContextSearchCount(matches.length);
 }
 
@@ -514,70 +523,175 @@ export function buildSoundSettingsUI(container) {
 
 // ─── Context Inspector ──────────────────────────────────────────────────────
 
-export async function openInspector() {
-    const sess = getCurrentSession(); const settings = getEffectiveSettings();
-    const inputEl = document.getElementById('scp-input');
-    const pendingText = inputEl ? inputEl.value.trim() : '';
-    const processedAtts = await processAttachmentsBeforeSend(getPendingAttachments(), true);
+let _inspectorViewportListeners;
+let _inspectorReturnFocus;
+let _inspectorOpenRequest = 0;
 
-    const messages = await assembleMessages(sess, settings, pendingText, processedAtts);
-    setLastInspectorMessages(messages);
+function setInspectorDrawer(modal, open, restoreFocus = false) {
+    const toggle = modal.querySelector('.scp-ctx-drawer-toggle');
+    modal.classList.toggle('scp-ctx-drawer-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    if (open) modal.querySelector('.scp-ctx-drawer-close')?.focus({ preventScroll: true });
+    else if (restoreFocus) toggle.focus({ preventScroll: true });
+}
 
-    const fmtEl = $('scp-ctx-formatted'); const jsonEl = $('scp-ctx-json');
+function closeInspector(modal) {
+    ++_inspectorOpenRequest;
+    modal.style.display = 'none';
+    setInspectorDrawer(modal, false);
+    _inspectorViewportListeners?.abort();
+    _inspectorViewportListeners = undefined;
+    _inspectorReturnFocus?.focus({ preventScroll: true });
+    _inspectorReturnFocus = undefined;
+}
 
-    const modalBody = getModalEl()?.querySelector('.scp-modal-body');
-    if (modalBody) {
-        modalBody.style.padding = '0';
-        modalBody.style.overflow = 'hidden';
-        modalBody.style.display = 'flex';
-        modalBody.style.flexDirection = 'column';
-        modalBody.style.height = '100%';
-        modalBody.style.minHeight = '0';
-    }
-
-    if (fmtEl) {
-        fmtEl.style.height = '100%';
-        fmtEl.style.flex = '1';
-        fmtEl.style.overflow = 'hidden';
-        fmtEl.style.padding = '0';
-        fmtEl.style.minHeight = '0';
-        fmtEl.innerHTML = buildContextInspectorHTML(messages);
-
-fmtEl.querySelectorAll('.scp-ctx-nav-btn[data-t]').forEach(btn => {
-    btn.addEventListener('click', () => {
-        fmtEl.querySelectorAll('.scp-ctx-nav-btn').forEach(b => b.classList.remove('scp-ctx-nav-active'));
-        btn.classList.add('scp-ctx-nav-active');
-        const targetId = btn.dataset.t;
-        const bodyContainer = document.getElementById('scp-ctx-body');
-        if (!bodyContainer) return;
-        const t = bodyContainer.querySelector('#' + CSS.escape(targetId));
-        if (!t) { console.warn('[ST-Copilot] Nav target not found:', targetId); return; }
-        const tRect = t.getBoundingClientRect();
-        const cRect = bodyContainer.getBoundingClientRect();
-        bodyContainer.scrollTo({ top: bodyContainer.scrollTop + tRect.top - cRect.top, behavior: 'smooth' });
+function updateInspectorViewport(modal) {
+    // A transformed <html> can capture fixed elements in ST themes.
+    const viewport = window.visualViewport;
+    const width = viewport?.width ?? window.innerWidth;
+    const left = viewport?.offsetLeft ?? 0;
+    const top = viewport?.offsetTop ?? 0;
+    Object.assign(modal.style, {
+        left: `${left}px`, top: `${top}px`,
+        width: `${width}px`, height: `${viewport?.height ?? window.innerHeight}px`,
     });
-});
-    }
-    if (jsonEl) {
-        jsonEl.style.flex = '1';
-        jsonEl.style.minHeight = '0';
-        jsonEl.style.overflow = 'auto';
-        jsonEl.textContent = JSON.stringify(messages, null, 2);
-    }
-    setupContextSearch();
-    resetContextSearch();
-    getModalEl().style.display = 'flex';
+    const rect = modal.getBoundingClientRect();
+    if (Math.abs(rect.left - left) > 0.5) modal.style.left = `${2 * left - rect.left}px`;
+    if (Math.abs(rect.top - top) > 0.5) modal.style.top = `${2 * top - rect.top}px`;
+    const compact = width <= 768;
+    modal.classList.toggle('scp-ctx-compact', compact);
+    if (!compact && modal.classList.contains('scp-ctx-drawer-open')) setInspectorDrawer(modal, false);
+}
 
-    setTimeout(() => {
-        const isJsonActive = document.querySelector('.scp-modal-tab.active')?.dataset.tab === 'json';
-        const targetEl = isJsonActive ? jsonEl : document.getElementById('scp-ctx-body');
-        if (targetEl) {
-            const prevBehavior = targetEl.style.scrollBehavior;
-            targetEl.style.scrollBehavior = 'auto';
-            targetEl.scrollTop = targetEl.scrollHeight;
-            targetEl.style.scrollBehavior = prevBehavior;
+function filterInspectorSections(modal, value) {
+    const query = value.trim().toLocaleLowerCase();
+    let visible = 0;
+    const matches = text => text.toLocaleLowerCase().includes(query);
+    const list = modal.querySelector('.scp-ctx-nav-list');
+    for (const group of list.querySelectorAll('details')) {
+        if (query && group.dataset.wasOpen === undefined) group.dataset.wasOpen = String(group.open);
+        if (!query && group.dataset.wasOpen !== undefined) {
+            group.open = group.dataset.wasOpen === 'true';
+            delete group.dataset.wasOpen;
         }
-    }, 0);
+        const groupMatch = matches(group.querySelector('summary').textContent);
+        let groupVisible = 0;
+        for (const button of group.querySelectorAll('[data-t]')) {
+            button.hidden = !groupMatch && !matches(button.querySelector('.scp-ctx-nav-label').textContent);
+            if (!button.hidden) groupVisible++;
+        }
+        group.hidden = !groupVisible;
+        if (query && groupVisible) group.open = true;
+        visible += groupVisible;
+    }
+    for (const button of list.querySelectorAll(':scope > [data-t]')) {
+        button.hidden = !matches(button.querySelector('.scp-ctx-nav-label').textContent);
+        if (!button.hidden) visible++;
+    }
+    list.querySelector('.scp-ctx-nav-empty').hidden = visible > 0;
+    list.scrollTop = 0;
+}
+
+export function setupContextInspector() {
+    const modal = getModalEl();
+    if (!modal) return;
+    const formatted = $('scp-ctx-formatted');
+    const json = $('scp-ctx-json');
+    const tabs = [...modal.querySelectorAll('.scp-modal-tab')];
+    const toggle = modal.querySelector('.scp-ctx-drawer-toggle');
+    $('scp-modal-close').addEventListener('click', () => closeInspector(modal));
+    toggle.addEventListener('click', () => setInspectorDrawer(modal, !modal.classList.contains('scp-ctx-drawer-open'), true));
+    let pointerDownTarget;
+    modal.addEventListener('pointerdown', event => { pointerDownTarget = event.target; });
+    modal.addEventListener('click', event => {
+        if (event.target === modal && pointerDownTarget === modal) closeInspector(modal);
+        if (event.target.closest('.scp-ctx-drawer-close, .scp-ctx-drawer-scrim')) setInspectorDrawer(modal, false, true);
+        const button = event.target.closest('.scp-ctx-nav-btn[data-t]');
+        if (!button) return;
+        const body = $('scp-ctx-body');
+        const target = document.getElementById(button.dataset.t);
+        if (!target || !body.contains(target)) return;
+        formatted.querySelector('.scp-ctx-nav-active')?.classList.remove('scp-ctx-nav-active');
+        button.classList.add('scp-ctx-nav-active');
+        if (modal.classList.contains('scp-ctx-drawer-open')) setInspectorDrawer(modal, false, true);
+        const top = body.scrollTop + target.getBoundingClientRect().top - body.getBoundingClientRect().top - 14;
+        body.scrollTo({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    });
+    modal.addEventListener('input', event => {
+        if (event.target.matches('.scp-ctx-section-search')) filterInspectorSections(modal, event.target.value);
+    });
+    modal.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            if (modal.classList.contains('scp-ctx-drawer-open')) setInspectorDrawer(modal, false, true);
+            else closeInspector(modal);
+        } else if (event.key === 'Tab') {
+            const focusable = [...modal.querySelectorAll('button:not(:disabled), input, summary')]
+                .filter(el => el.tabIndex >= 0 && el.getClientRects().length);
+            const first = focusable[0];
+            const last = focusable.at(-1);
+            if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
+                event.preventDefault();
+                (event.shiftKey ? last : first)?.focus();
+            }
+        }
+    });
+    for (const tab of tabs) tab.addEventListener('click', () => {
+        const isJson = tab.dataset.tab === 'json';
+        for (const button of tabs) {
+            button.classList.toggle('active', button === tab);
+            button.setAttribute('aria-pressed', String(button === tab));
+        }
+        setInspectorDrawer(modal, false);
+        formatted.hidden = isJson;
+        json.hidden = !isJson;
+        toggle.hidden = isJson;
+        refreshContextSearch({ focusCurrent: true });
+    });
+    $('scp-ctx-copy-btn').addEventListener('click', () => {
+        copyText(formatted.hidden ? json.textContent : formatPayloadAsText(getLastInspectorMessages() || []));
+    });
+    setupContextSearch();
+}
+
+export async function openInspector() {
+    const modal = getModalEl();
+    if (!modal) return;
+    const request = ++_inspectorOpenRequest;
+    const session = getCurrentSession();
+    const settings = getEffectiveSettings();
+    const pendingText = $('scp-input')?.value.trim() || '';
+    try {
+        const attachments = await processAttachmentsBeforeSend(getPendingAttachments(), true);
+        const messages = await assembleMessages(session, settings, pendingText, attachments);
+        if (request !== _inspectorOpenRequest || session !== getCurrentSession()) return;
+        const { formatted, breakdown } = buildContextInspectorHTML(messages);
+        setLastInspectorMessages(messages);
+        $('scp-ctx-formatted').innerHTML = formatted;
+        $('scp-ctx-json').textContent = JSON.stringify(messages, null, 2);
+        const breakdownEl = $('scp-ctx-breakdown');
+        breakdownEl.open = false;
+        breakdownEl.innerHTML = breakdown;
+        setInspectorDrawer(modal, false);
+        resetContextSearch();
+        if (modal.style.display === 'none') _inspectorReturnFocus = document.activeElement;
+        modal.style.display = 'flex';
+        updateInspectorViewport(modal);
+        _inspectorViewportListeners?.abort();
+        _inspectorViewportListeners = new AbortController();
+        const sync = () => updateInspectorViewport(modal);
+        const options = { signal: _inspectorViewportListeners.signal };
+        window.addEventListener('resize', sync, options);
+        window.addEventListener('scroll', sync, options);
+        window.visualViewport?.addEventListener('resize', sync, options);
+        window.visualViewport?.addEventListener('scroll', sync, options);
+        $('scp-modal-close').focus({ preventScroll: true });
+    } catch (error) {
+        if (request !== _inspectorOpenRequest) return;
+        console.error('[ST-Copilot] Failed to open the context inspector:', error);
+        window.toastr?.error('Could not build the raw context payload.', EXT_DISPLAY);
+    }
 }
 
 
@@ -1326,7 +1440,8 @@ export function _setupBgUpload(btnId, inputId) {
 
 export function applyCustomTheme(theme) {
     if (!theme) return;
-    const targets = [getWindowEl(), getIconEl(), document.getElementById('scp-lb-overlay'), document.getElementById('scp-char-overlay'), document.getElementById('scp-char-field-editor-overlay'), document.getElementById('scp-diff-modal'), document.getElementById('scp-settings-overlay'), document.getElementById('scp-picker-overlay'), document.getElementById('scp-pm-modal')].filter(Boolean);
+    const inspector = getModalEl();
+    const targets = [getWindowEl(), getIconEl(), inspector, document.getElementById('scp-lb-overlay'), document.getElementById('scp-char-overlay'), document.getElementById('scp-char-field-editor-overlay'), document.getElementById('scp-diff-modal'), document.getElementById('scp-settings-overlay'), document.getElementById('scp-picker-overlay'), document.getElementById('scp-pm-modal')].filter(Boolean);
     const s = getSettings();
     
     for (const [key, cssVar] of Object.entries(THEME_CSS_MAP)) {
@@ -1342,7 +1457,10 @@ export function applyCustomTheme(theme) {
                 }
             }
 
-            targets.forEach(t => t.style.setProperty(cssVar, val));
+            const themeTargets = inspector && ['text', 'textMuted'].includes(key)
+                ? targets.filter(target => target !== inspector)
+                : targets;
+            themeTargets.forEach(t => t.style.setProperty(cssVar, val));
         }
     }
     const fontVal = (theme.font || '').trim();

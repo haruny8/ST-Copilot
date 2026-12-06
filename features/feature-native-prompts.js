@@ -91,6 +91,7 @@ function describe(state) {
         }
         result.rows.push({
             id, name: settings.name, role: settings.role, content: marker ? '' : settings.content,
+            systemPrompt: prompt.system_prompt === true,
             enabled, marker, attached: placements.length === 1, editable: !marker && !saved[0]?.marker && !reason && typeof prompt.content === 'string',
             canToggle: !reason, reason, settings,
         });
