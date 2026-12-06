@@ -286,6 +286,7 @@
 }
 
 .scp-sp-ov-clear:disabled { opacity: 0.22; cursor: default; }
+.scp-sp-ov-clear[data-ovkey="includeSystemPrompt"]:disabled { visibility: hidden; }
 .scp-sp-ov-clear.active { color: #ffb432; border-color: rgba(255,180,50,0.4); background: rgba(255,180,50,0.08); }
 
 .scp-sp-ov-label { transition: color 0.15s; }
@@ -550,7 +551,8 @@
 }
 
 @media screen and (max-width: 900px) {
-    .scp-settings-overlay { padding: 0 8px; }
+    .scp-qp-bar { padding: 0 8px; gap: 4px; }
+    .scp-qp-bar--open { padding: 5px 8px; }
     .scp-settings-panel {
         width: calc(100vw - 16px);
         height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 90px);

@@ -1,0 +1,32 @@
+<div id="scp-pm-modal" hidden>
+    <section class="scp-pm-dialog" role="dialog" aria-modal="true" aria-labelledby="scp-pm-title">
+        <header class="scp-pm-header">
+            <strong id="scp-pm-title"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Preset Manager</strong>
+            <button type="button" class="scp-hbtn scp-hbtn-close" id="scp-pm-close" title="Close Preset Manager" aria-label="Close Preset Manager">${I.x}</button>
+        </header>
+        <div class="scp-pm-body">
+            <div class="scp-pm-controls">
+                <div class="scp-pm-source">
+                    <strong id="scp-pm-profile">Active SillyTavern preset</strong>
+                    <small id="scp-pm-scope"></small>
+                </div>
+                <button type="button" id="scp-pm-refresh" class="scp-pm-button" title="Refresh preset prompts">${I.refresh} Refresh</button>
+            </div>
+            <div class="scp-pm-filters">
+                <input id="scp-pm-search" type="search" autocomplete="off" aria-label="Search preset prompts" placeholder="Search names or prompt text">
+                <select id="scp-pm-filter" aria-label="Filter prompts">
+                    <option value="all">All prompts</option>
+                    <option value="enabled">Enabled</option>
+                    <option value="disabled">Disabled</option>
+                    <option value="editable">Editable</option>
+                </select>
+            </div>
+            <div id="scp-pm-editor"></div>
+            <div class="scp-pm-library" id="scp-pm-library">
+                <div id="scp-pm-list" role="group" aria-label="Preset prompts"></div>
+                <article id="scp-pm-detail"></article>
+            </div>
+        </div>
+        <footer id="scp-pm-status" role="status" aria-live="polite"></footer>
+    </section>
+</div>

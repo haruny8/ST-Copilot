@@ -46,16 +46,19 @@
             <button class="scp-tbtn" id="scp-rename-sess-btn" title="Rename session">${I.edit}</button>
             <button class="scp-tbtn scp-tbtn-danger" id="scp-del-sess-btn" title="Delete session">${I.trash}</button>
         </div>
-        <div class="scp-toolbar-sep"></div>
-        <label class="scp-depth-label" title="Main chat messages injected into each request">Ctx</label>
-        <input type="range" id="scp-depth-slider" class="scp-slider scp-depth-slider" min="0" max="100" step="1" value="15">
-        <span class="scp-depth-val scp-depth-clickable" id="scp-depth-val" title="Click to enter exact value">15</span>
-        <div class="scp-toolbar-sep"></div>
-        <button class="scp-tbtn" id="scp-lb-btn" title="Lorebook Manager">${I.book}</button>
-        <button class="scp-tbtn" id="scp-char-btn" title="Character Manager">${I.user}</button>
-        <div class="scp-pick-wrap">
-            <button class="scp-tbtn" id="scp-pick-btn" title="Pick specific chat messages for context (replaces Ctx slider)">${I.pick}</button>
-            <span class="scp-pick-badge" id="scp-pick-badge" style="display:none"></span>
+        <div class="scp-toolbar-context">
+            <label class="scp-depth-label" title="Main chat messages injected into each request">Ctx</label>
+            <input type="range" id="scp-depth-slider" class="scp-slider scp-depth-slider" min="0" max="100" step="1" value="15">
+            <span class="scp-depth-val scp-depth-clickable" id="scp-depth-val" title="Click to enter exact value">15</span>
+        </div>
+        <div class="scp-toolbar-managers">
+            <button type="button" class="scp-tbtn" id="scp-pm-btn" title="Preset Manager" aria-label="Preset Manager" aria-haspopup="dialog"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></button>
+            <button class="scp-tbtn" id="scp-lb-btn" title="Lorebook Manager">${I.book}</button>
+            <button class="scp-tbtn" id="scp-char-btn" title="Character Manager">${I.user}</button>
+            <div class="scp-pick-wrap">
+                <button class="scp-tbtn" id="scp-pick-btn" title="Pick specific chat messages for context (replaces Ctx slider)">${I.pick}</button>
+                <span class="scp-pick-badge" id="scp-pick-badge" style="display:none"></span>
+            </div>
         </div>
     </div>
 
@@ -111,21 +114,23 @@
 </div>
 
 <div id="scp-ctx-modal" class="scp-modal-overlay" style="display:none">
-    <div class="scp-modal">
+    <div class="scp-modal" role="dialog" aria-modal="true" aria-labelledby="scp-ctx-title">
         <div class="scp-modal-header">
-            <span class="scp-ctx-modal-title">${I.search} Raw Context Payload</span>
+            <span class="scp-ctx-modal-title" id="scp-ctx-title">${I.search} Raw Context Payload</span>
             <div class="scp-ctx-modal-actions">
-                <div class="scp-modal-tabs">
-                    <button class="scp-modal-tab active" data-tab="formatted">Formatted</button>
-                    <button class="scp-modal-tab" data-tab="json">JSON</button>
+                <button type="button" class="scp-ctx-drawer-toggle" aria-label="Browse sections" aria-expanded="false" aria-controls="scp-ctx-nav" title="Browse sections">☷</button>
+                <div class="scp-modal-tabs" role="group" aria-label="Payload view">
+                    <button type="button" class="scp-modal-tab active" data-tab="formatted" aria-pressed="true">Formatted</button>
+                    <button type="button" class="scp-modal-tab" data-tab="json" aria-pressed="false">JSON</button>
                 </div>
-                <button class="scp-hbtn scp-hbtn-close" id="scp-modal-close">${I.x}</button>
+                <button type="button" class="scp-hbtn scp-hbtn-close" id="scp-modal-close" aria-label="Close payload inspector">${I.x}</button>
             </div>
         </div>
         <div class="scp-modal-body">
-            <pre id="scp-ctx-formatted" class="scp-ctx-pre"></pre>
-            <pre id="scp-ctx-json" class="scp-ctx-pre" style="display:none"></pre>
+            <div id="scp-ctx-formatted"></div>
+            <pre id="scp-ctx-json" class="scp-ctx-pre" hidden></pre>
         </div>
+        <details id="scp-ctx-breakdown" class="scp-ctx-breakdown"></details>
         <div class="scp-modal-footer">
             <label class="scp-ctx-search" for="scp-ctx-search-input">
                 <span class="scp-ctx-search-icon" aria-hidden="true">${I.search}</span>
