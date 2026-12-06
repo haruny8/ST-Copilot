@@ -33,6 +33,7 @@ import { EXT_DISPLAY } from './constants.js';
 import { DEFAULT_SYSTEM_PROMPT } from './default-prompts.js';
 import { escHtml } from './utils/util-dom.js';
 import { getUserPersona } from './utils/util-st.js';
+import { readNativePromptProfile, isPromptIncluded } from './features/feature-native-prompts.js';
 import { getCurrentSession, parseChatPickKey } from './session.js';
 import { applyRegexIfEnabled, buildLorebookContextBlock, buildLBAIInstructions } from './features/feature-lorebook-engine.js';
 import { buildCharacterContextBlock, buildCharEditAIInstructions, buildChatEditAIInstructions } from './features/feature-character-engine.js';
@@ -181,8 +182,11 @@ export async function buildSystemContent(settings) {
     const charInfo = getCharInfo();
     const ctx = SillyTavern.getContext();
 
-    if (settings.includeSystemPrompt) {
-        const sp = getSystemPromptText();
+    if (settings.includeSystemPrompt
+        && Object.values(settings.stPromptControls || {}).some(control => control?.included === true)) {
+        const profile = readNativePromptProfile();
+        const sp = profile.rows.filter(row => isPromptIncluded(settings, profile, row))
+            .map(row => row.content).join('\n\n');
         if (sp) parts.push(`\n\n<st_system_prompt>\n${sp}\n</st_system_prompt>`);
     }
 
@@ -459,6 +463,7 @@ export function _ctxSectionKey(tagName) {
 }
 
 const _CTX_SECTION_LABELS = {
+    'st_system_prompt': 'ST Preset Prompts',
     'lorebook_context': 'Lorebook',
     'character_information': 'Character',
     'user_persona': 'User Persona',
@@ -586,6 +591,7 @@ lastOpenIndex.set(key, start);
 
 function _buildSystemInspectorBlocks(raw, blockId) {
     const sections = [
+        { key: 'st_system_prompt', label: _CTX_SECTION_LABELS.st_system_prompt, className: 'system-prompt', pattern: /^<st_system_prompt>\r?$/m },
         { key: 'character_information', label: 'Character', className: 'character', pattern: /^<character_information>\r?$/m },
         { key: 'user_persona', label: 'User Persona', className: 'persona', pattern: /^<[^<>]*_persona>\r?$/m },
         { key: 'lorebook_context', label: 'Lorebook', className: 'lorebook', pattern: /^<lorebook_context>\r?$/m },
@@ -676,6 +682,7 @@ label = 'Roleplay Context' + (msgCount? ` (${msgCount} msgs)`: '') + (idx > 0? `
                 }
 
                 const sectionOrder = [
+                    'st_system_prompt',
                     'character_information',
                     'user_persona',
                     'lorebook_context',

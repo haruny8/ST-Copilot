@@ -545,10 +545,9 @@ details.scp-reasoning-block[open] .scp-reasoning-summary::before { transform: ro
         max-width: calc(100vw - 10px);
         max-height: calc(100dvh - 10px)
     }
-    .scp-toolbar { padding: 6px 5px; gap: 4px; }
+    .scp-toolbar { padding: 6px 5px; }
     .scp-tbtn { width: 24px; height: 24px; }
     .scp-sess-wrap { min-width: 110px; }
-    .scp-depth-slider { width: 40px; }
 
     .scp-dialog-box {
         width: min(90vw, 420px);
@@ -564,13 +563,10 @@ details.scp-reasoning-block[open] .scp-reasoning-summary::before { transform: ro
 }
 
 @media screen and (max-width: 600px) {
-    .scp-toolbar { gap: 3px; }
-    .scp-sess-wrap { flex: 0 1 auto; min-width: 108px; gap: 3px; }
-    .scp-toolbar > .scp-toolbar-sep:first-of-type { margin-left: 0; margin-right: 0; }
-    .scp-depth-label { margin-left: 1px; }
-    .scp-depth-slider { flex: 1 1 96px; width: auto; min-width: 72px !important; }
+    .scp-sess-wrap { min-width: 98px; gap: 3px; }
+    .scp-sess-dropdown { min-width: 44px; }
+    .scp-depth-label { display: none; }
     .scp-depth-val { width: 24px; min-width: 24px; }
-    .scp-toolbar > .scp-toolbar-sep:last-of-type { margin-left: 0; margin-right: 0; }
 }
 
 /* ── ST-COPILOT: Dock Icon Desktop Aesthetic ──────────────────── */
@@ -698,16 +694,13 @@ details.scp-reasoning-block[open] .scp-reasoning-summary::before { transform: ro
         font-size: inherit !important;
     }
 
-    /* Fix toolbar overflow caused by new search button */
-    .scp-depth-label {
-        display: none !important;
-    }
-    .scp-depth-slider {
-        width: 50px !important;
-        min-width: 35px !important;
-    }
-    .scp-sess-dropdown {
-        max-width: 95px !important;
+    .scp-sess-wrap { flex-grow: 0; }
+    .scp-sess-dropdown { width: 128px; }
+    .scp-toolbar-context { flex-grow: 1; }
+    .scp-toolbar-context .scp-depth-slider {
+        flex-grow: 1;
+        width: 24px;
+        min-width: 24px !important;
     }
     .scp-sess-panel {
         min-width: min(200px, calc(100vw - 16px));

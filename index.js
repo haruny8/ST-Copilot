@@ -54,6 +54,7 @@ import {
     openLorebookManager, setupLorebookManagerListeners, setForwardDeps as setLorebookUiForwardDeps,
 } from './features/feature-lorebook-ui.js';
 import { openCharacterManager, setupCharacterManagerListeners } from './features/feature-character-manager-ui.js';
+import { setupPromptManagerListeners } from './ui/ui-prompt-manager.js';
 import {
     setupMessagesScrollTracking, handleSend, handleRegen,
     isGenerating, setGeneratingState, setupSearchListeners,
@@ -124,7 +125,7 @@ async function injectUI() {
         }
     };
 
-    const templates = ['window', 'lorebook_manager', 'character_manager', 'settings_overlay', 'chat_picker'];
+    const templates = ['window', 'lorebook_manager', 'character_manager', 'prompt_manager', 'settings_overlay', 'chat_picker'];
     await Promise.all(templates.map(loadAndInject));
 
     setWindowEl(document.getElementById(WIN_ID));
@@ -159,6 +160,7 @@ function attachWindowListeners() {
                               document.getElementById('scp-settings-overlay')?.contains(e.target) ||
                               document.getElementById('scp-lb-overlay')?.contains(e.target) ||
                               document.getElementById('scp-char-overlay')?.contains(e.target) ||
+                              document.getElementById('scp-pm-modal')?.contains(e.target) ||
                               document.getElementById('scp-char-field-editor-overlay')?.contains(e.target) ||
                               document.getElementById('scp-picker-overlay')?.contains(e.target) ||
                               document.getElementById('scp-diff-modal')?.contains(e.target);
@@ -564,6 +566,7 @@ async function init() {
         } catch (e) {}
     }
     restoreWindowState(); attachWindowListeners(); setupSettingsHandlers(); updateSettingsUI(); setupLorebookManagerListeners(); setupCharacterManagerListeners(); setupSettingsPanelListeners(); setupChatPickerListeners(); setupChangelogListeners();
+    setupPromptManagerListeners();
 
     const s = getSettings();
 

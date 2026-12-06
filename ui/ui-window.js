@@ -1326,7 +1326,7 @@ export function _setupBgUpload(btnId, inputId) {
 
 export function applyCustomTheme(theme) {
     if (!theme) return;
-    const targets = [getWindowEl(), getIconEl(), document.getElementById('scp-lb-overlay'), document.getElementById('scp-char-overlay'), document.getElementById('scp-char-field-editor-overlay'), document.getElementById('scp-diff-modal'), document.getElementById('scp-settings-overlay'), document.getElementById('scp-picker-overlay')].filter(Boolean);
+    const targets = [getWindowEl(), getIconEl(), document.getElementById('scp-lb-overlay'), document.getElementById('scp-char-overlay'), document.getElementById('scp-char-field-editor-overlay'), document.getElementById('scp-diff-modal'), document.getElementById('scp-settings-overlay'), document.getElementById('scp-picker-overlay'), document.getElementById('scp-pm-modal')].filter(Boolean);
     const s = getSettings();
     
     for (const [key, cssVar] of Object.entries(THEME_CSS_MAP)) {
