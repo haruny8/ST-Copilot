@@ -991,10 +991,10 @@ box-shadow:
 .scp-ctx-token-legend { color: var(--scp-text-muted); display: flex; flex-wrap: wrap; font-size: 10px; gap: 2px 12px; list-style: none; margin: 0; padding: 0; }
 .scp-ctx-token-legend > li::before { background: var(--scp-ctx-category-color); border-radius: 100%; content: ''; display: inline-block; height: 5px; margin-inline-end: 4px; vertical-align: 1px; width: 5px; }
 .scp-ctx-token-legend strong { color: var(--scp-ctx-category-color); }
-.scp-ctx-category-preset { --scp-ctx-category-color: #66c7d6; }
+.scp-ctx-category-preset { --scp-ctx-category-color: #91c5ff; }
 .scp-ctx-category-character { --scp-ctx-category-color: #8ed8a2; }
-.scp-ctx-category-core { --scp-ctx-category-color: #e7a3d8; }
-.scp-ctx-category-extension { --scp-ctx-category-color: #f7c7ff; }
+.scp-ctx-category-core { --scp-ctx-category-color: #b9a9ef; }
+.scp-ctx-category-extension { --scp-ctx-category-color: #66c7d6; }
 .scp-ctx-category-history { --scp-ctx-category-color: #e77f98; }
 
 #scp-ctx-modal.scp-ctx-compact { padding: 5px; }
