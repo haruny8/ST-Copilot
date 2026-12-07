@@ -1068,7 +1068,7 @@ export function syncSPFromSettings() {
     ovi('scp-sp-ov-lb-manage-prompt', 'lorebookManagePrompt');
     ovi('scp-sp-ov-chat-edit-prompt', 'chatEditPrompt');
 
-    gC('scp-sp-ov-include-sysprompt', eff.includeSystemPrompt);
+    gC('scp-sp-ov-include-sysprompt', ov.includeSystemPrompt ?? s.includeSystemPrompt);
     gC('scp-sp-ov-include-persona', eff.includeUserPersonality);
     gC('scp-sp-ov-include-plot-tracker', eff.includePlotTrackerContext);
     gC('scp-sp-ov-include-location-atlas', eff.includeLocationAtlasContext);
@@ -1714,7 +1714,7 @@ export function setupSettingsPanelListeners() {
 
         const isDefault = (newVal === undefined || newVal === null || newVal === '')
             ? true
-            : (typeof globalVal === 'boolean'
+            : (key !== 'includeSystemPrompt' || newVal === false) && (typeof globalVal === 'boolean'
                 ? newVal === globalVal
                 : String(newVal) === String(globalVal));
         
@@ -1732,6 +1732,7 @@ export function setupSettingsPanelListeners() {
         bucket.sessions.forEach(sess => {
             if (!sess.overrides) return;
             for (const key of Object.keys(sess.overrides)) {
+                if (key === 'includeSystemPrompt') continue;
                 let globalVal = s[key];
                 if (key.startsWith('charField_')) {
                     const fKey = key.replace('charField_', '');

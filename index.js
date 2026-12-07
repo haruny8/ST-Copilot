@@ -33,12 +33,12 @@ import {
 } from './constants.js';
 import {
     setSTWorldInfo, setSTUtils, setExtVersion, getExtPath, resolveExtPath,
-    getWindowEl, setWindowEl, getIconEl, setIconEl, setModalEl, getModalEl,
+    getWindowEl, setWindowEl, getIconEl, setIconEl, setModalEl,
     isCopilotActive, setCopilotActive,
 } from './state.js';
 import { getSettings, saveSettings } from './settings.js';
 import {
-    $, escHtml, autoResize, copyText, showCustomDialog, showSessionDialog,
+    $, escHtml, autoResize, showCustomDialog, showSessionDialog,
 } from './utils/util-dom.js';
 import { dbgAdd, dbgSnapshotSettings, dbgSetupGlobalErrorHandlers } from './utils/util-debug.js';
 import {
@@ -46,7 +46,7 @@ import {
     saveSessionsToMetadata, updateDepthSlidersMax, initChatBucket,
     updateSessionOverrideIndicator, resetLastChatLen,
 } from './session.js';
-import { getAbortController, formatPayloadAsText, getLastInspectorMessages } from './api.js';
+import { getAbortController } from './api.js';
 import { clearWiCache } from './features/feature-lorebook-engine.js';
 import { openFavoritesPanel, closeFavoritesPanel } from './features/feature-favorites.js';
 import { refreshAltGreetingsPickers } from './features/feature-character-engine.js';
@@ -54,6 +54,7 @@ import {
     openLorebookManager, setupLorebookManagerListeners, setForwardDeps as setLorebookUiForwardDeps,
 } from './features/feature-lorebook-ui.js';
 import { openCharacterManager, setupCharacterManagerListeners } from './features/feature-character-manager-ui.js';
+import { setupPromptManagerListeners } from './ui/ui-prompt-manager.js';
 import {
     setupMessagesScrollTracking, handleSend, handleRegen,
     isGenerating, setGeneratingState, setupSearchListeners,
@@ -71,7 +72,7 @@ import {
     restoreWindowState, updateIconVisibility, _takeProfileSnapshot,
     updateProfilesList, _setupAttachButton, updateCharBadge, autoLoadBoundProfile,
     toggleVisibility, playCompletionSound, applyCustomTheme, openInspector,
-    refreshContextSearch,
+    setupContextInspector,
     setForwardDeps as setUiWindowForwardDeps,
 } from './ui/ui-window.js';
 import {
@@ -124,7 +125,7 @@ async function injectUI() {
         }
     };
 
-    const templates = ['window', 'lorebook_manager', 'character_manager', 'settings_overlay', 'chat_picker'];
+    const templates = ['window', 'lorebook_manager', 'character_manager', 'prompt_manager', 'settings_overlay', 'chat_picker'];
     await Promise.all(templates.map(loadAndInject));
 
     setWindowEl(document.getElementById(WIN_ID));
@@ -142,7 +143,6 @@ async function injectUI() {
 function attachWindowListeners() {
     const windowEl = getWindowEl();
     const iconEl = getIconEl();
-    const modalEl = getModalEl();
 
     makeDraggable($('scp-drag-handle'), windowEl);
     makeResizable(windowEl);
@@ -159,6 +159,7 @@ function attachWindowListeners() {
                               document.getElementById('scp-settings-overlay')?.contains(e.target) ||
                               document.getElementById('scp-lb-overlay')?.contains(e.target) ||
                               document.getElementById('scp-char-overlay')?.contains(e.target) ||
+                              document.getElementById('scp-pm-modal')?.contains(e.target) ||
                               document.getElementById('scp-char-field-editor-overlay')?.contains(e.target) ||
                               document.getElementById('scp-picker-overlay')?.contains(e.target) ||
                               document.getElementById('scp-diff-modal')?.contains(e.target);
@@ -387,44 +388,7 @@ function attachWindowListeners() {
         });
     }
 
-    // Modal
-    $('scp-modal-close')?.addEventListener('click', () => { modalEl.style.display = 'none'; });
-    let _modalMouseDown = null;
-    modalEl?.addEventListener('mousedown', e => { _modalMouseDown = e.target; });
-    modalEl?.addEventListener('click', e => { if (e.target === modalEl && _modalMouseDown === modalEl) modalEl.style.display = 'none'; });
-    document.querySelectorAll('.scp-modal-tab').forEach(tab => {
-        tab.addEventListener('click', () => {
-            document.querySelectorAll('.scp-modal-tab').forEach(t => t.classList.remove('active'));
-            tab.classList.add('active');
-
-            const isFormatted = tab.dataset.tab === 'formatted';
-            const isJson = tab.dataset.tab === 'json';
-
-            const fmtEl = $('scp-ctx-formatted');
-            const jsonEl = $('scp-ctx-json');
-
-            if (fmtEl) fmtEl.style.display = isFormatted ? '' : 'none';
-            if (jsonEl) jsonEl.style.display = isJson ? '' : 'none';
-            refreshContextSearch();
-
-            setTimeout(() => {
-                const targetEl = isJson ? jsonEl : document.getElementById('scp-ctx-body');
-                if (targetEl) {
-                    const prevBehavior = targetEl.style.scrollBehavior;
-                    targetEl.style.scrollBehavior = 'auto';
-                    targetEl.scrollTop = targetEl.scrollHeight;
-                    targetEl.style.scrollBehavior = prevBehavior;
-                }
-            }, 0);
-        });
-    });
-    $('scp-ctx-copy-btn')?.addEventListener('click', () => {
-        const activeTab = document.querySelector('.scp-modal-tab.active');
-        const text = activeTab?.dataset.tab === 'json'
-            ? $('scp-ctx-json')?.textContent || ''
-            : formatPayloadAsText(getLastInspectorMessages() || []);
-        copyText(text);
-    });
+    setupContextInspector();
 }
 
 // ─── Chat Change ───────────────────────────────────────────────────────────
@@ -564,6 +528,7 @@ async function init() {
         } catch (e) {}
     }
     restoreWindowState(); attachWindowListeners(); setupSettingsHandlers(); updateSettingsUI(); setupLorebookManagerListeners(); setupCharacterManagerListeners(); setupSettingsPanelListeners(); setupChatPickerListeners(); setupChangelogListeners();
+    setupPromptManagerListeners();
 
     const s = getSettings();
 

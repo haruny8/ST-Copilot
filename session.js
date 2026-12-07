@@ -22,6 +22,7 @@ import { recordStat, STAT } from './features/feature-stats.js';
 let _inMemoryBucket = { activeSessionId: null, sessions: [] };
 let _currentSessionFileId = null;
 const _saveQueue = new Map();
+const _sessionFileWrites = new Map();
 
 // ─── File I/O ────────────────────────────────────────────────────────────
 export async function saveSessionFile(file_id, payload, useKeepalive = false) {
@@ -44,10 +45,22 @@ export async function saveSessionFile(file_id, payload, useKeepalive = false) {
     }
 }
 
+async function writeSessionSnapshot(fileId, payload, useKeepalive = false) {
+    const previous = _sessionFileWrites.get(fileId);
+    const write = () => saveSessionFile(fileId, payload, useKeepalive);
+    const pending = previous ? previous.then(write) : write();
+    _sessionFileWrites.set(fileId, pending);
+    try {
+        return await pending;
+    } finally {
+        if (_sessionFileWrites.get(fileId) === pending) _sessionFileWrites.delete(fileId);
+    }
+}
+
 window.addEventListener('beforeunload', () => {
     for (const [fileId, item] of _saveQueue.entries()) {
         clearTimeout(item.timer);
-        saveSessionFile(fileId, item.payload, true);
+        writeSessionSnapshot(fileId, item.payload, true);
     }
 });
 
@@ -65,7 +78,8 @@ function _tryParseSessionPayload(text) {
 
 export async function loadSessionFile(file_id) {
     try {
-        const res = await fetch(`/user/files/${file_id}`);
+        await _sessionFileWrites.get(file_id);
+        const res = await fetch(`/user/files/${file_id}`, { cache: 'no-store' });
         if (res.status === 404) return null;
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
@@ -113,7 +127,7 @@ export async function initChatBucket({ forceReset = false } = {}) {
     for (const [fileId, item] of _saveQueue.entries()) {
         clearTimeout(item.timer);
         _saveQueue.delete(fileId);
-        saveSessionFile(fileId, item.payload);
+        writeSessionSnapshot(fileId, item.payload);
     }
 
     let meta = ctx.chatMetadata.st_copilot;
@@ -209,7 +223,9 @@ export async function commitBucketChanges(force = false) {
     if (chatId === 'default') return;
 
     const snapshot = JSON.parse(JSON.stringify(_inMemoryBucket));
-    if (!snapshot.sessions.some(session => Array.isArray(session.messages) && session.messages.length > 0)) return;
+    if (!_currentSessionFileId && !snapshot.sessions.some(session => session.messages?.length
+        || typeof session.overrides?.includeSystemPrompt === 'boolean'
+        || Object.values(session.overrides?.stPromptControls || {}).some(control => control?.included === true))) return;
 
     let fileName = _currentSessionFileId;
     if (!fileName) {
@@ -233,15 +249,16 @@ export async function commitBucketChanges(force = false) {
         if (existing) clearTimeout(existing.timer);
         _saveQueue.delete(fileName);
 
-        const success = await saveSessionFile(fileName, payloadToSave);
+        const success = await writeSessionSnapshot(fileName, payloadToSave);
         if (!success) dbgAdd('STORAGE_WRITE_FAILED', { fileName });
+        return success;
     } else {
         const existing = _saveQueue.get(fileName);
         if (existing) clearTimeout(existing.timer);
 
         const timer = setTimeout(() => {
             _saveQueue.delete(fileName);
-            saveSessionFile(fileName, payloadToSave);
+            writeSessionSnapshot(fileName, payloadToSave);
         }, 1000);
 
         _saveQueue.set(fileName, { timer, payload: payloadToSave });
@@ -401,11 +418,21 @@ export const SESSION_OVERRIDE_KEYS = [
 ];
 
 export function getSessionOverrides() {
-    try { return getCurrentSession()?.overrides || {}; } catch (_) { return {}; }
+    try {
+        const { stPromptControls, ...overrides } = getCurrentSession()?.overrides || {};
+        return overrides;
+    } catch (_) { return {}; }
 }
 
 export function getEffectiveSettings() {
-    return { ...getSettings(), ...getSessionOverrides() };
+    const globalSettings = getSettings();
+    const overrides = getCurrentSession()?.overrides || {};
+    return {
+        ...globalSettings,
+        ...overrides,
+        includeSystemPrompt: overrides.includeSystemPrompt ?? globalSettings.includeSystemPrompt,
+        stPromptControls: overrides.stPromptControls,
+    };
 }
 
 export function setSessionOverride(key, value) {
@@ -415,6 +442,7 @@ export function setSessionOverride(key, value) {
         if (!sess.overrides) sess.overrides = {};
         if (value === undefined || value === null) delete sess.overrides[key];
         else sess.overrides[key] = value;
+        if (key === 'stPromptControls') return commitBucketChanges(true);
         saveSessionsToMetadata();
         updateSessionOverrideIndicator();
     } catch (_) {}
@@ -424,15 +452,15 @@ export function clearAllSessionOverrides() {
     try {
         const sess = getCurrentSession();
         if (!sess) return;
-        sess.overrides = {};
+        const stPromptControls = sess.overrides?.stPromptControls;
+        sess.overrides = stPromptControls ? { stPromptControls } : {};
         saveSessionsToMetadata();
         updateSessionOverrideIndicator();
     } catch (_) {}
 }
 
 export function hasSessionOverrides() {
-    try { const o = getCurrentSession()?.overrides; return !!(o && Object.keys(o).length > 0); }
-    catch (_) { return false; }
+    return Object.keys(getSessionOverrides()).length > 0;
 }
 
 export function updateSessionOverrideIndicator() {
