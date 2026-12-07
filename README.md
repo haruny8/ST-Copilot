@@ -1,233 +1,130 @@
-# 🤖 ST-Copilot
-![Banner](Assets/Github/Banner.png)
+# ST-Copilot (Fork)
+
+An Out-of-Character AI assistant and world-management extension for [SillyTavern](https://docs.sillytavern.app/), maintained as a fork of [Supker/ST-Copilot](https://github.com/Supker/ST-Copilot).
 
 [![SillyTavern Extension](https://img.shields.io/badge/SillyTavern-Extension-blue.svg)](https://docs.sillytavern.app/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Let's be honest: keeping track of complex roleplay lore, remembering NPC motivations, and fighting writer's block can be exhausting. 
+ST-Copilot works outside the roleplay transcript. It provides a separate chat surface for brainstorming, continuity checks, character and lore management, context construction, and prompt engineering.
 
-Enter **ST-Copilot** — an advanced Out-Of-Character (OOC) meta-assistant, creative co-writer, and Dungeon Master's aide integrated directly into your SillyTavern frontend. It lives entirely outside your narrative, serving as the ultimate brainstorming engine and world-management tool.
+## Fork Highlights
 
----
+### Context and continuity
 
-## What can it do?
+- **Personal-extension compatibility:** adds optional context integration for my private **Plot Tracker** and **Location Atlas** extensions, plus **Summaryception** compatibility with my own fork. These integrations are tailored specifically to my local setup and personal workflow.
+- **Redesigned request context inspector:** exposes the assembled request and its context categories in a clearer, category-based view.
+- **Configurable displayed message limit:** lets users control how many chat messages are rendered instead of relying on a fixed display window.
+- **Session-only payloads:** Copilot sessions are only created when actually needed, reducing unnecessary session data.
 
-| Feature | Description |
+### Character Manager
+
+- Dedicated Character Manager with create and edit workflows.
+- A formatted, single-surface description editor for character and persona descriptions.
+- Real bold and italic formatting, colored bullets and labels, and in-editor search highlights.
+- Markdown and plain-text source stay synchronized; highlighting never changes the saved value or API payload.
+- Undo and redo support in character editing.
+- Expanded editor and manager overlays include mobile-safe viewport geometry and full-bleed panel behavior.
+
+### Prompt management
+
+- Native preset prompt manager integrated into the extension.
+- Custom Quick Prompts with icons, macros, ordering, and reusable shortcuts.
+- System prompt overrides for individual sessions and larger prompt workflows.
+
+### Chat and window experience
+
+- Additional alternate-swipe controls and an emoji button.
+- Draggable and resizable window geometry that remains clamped to the visible viewport.
+- Improved mobile overlays and compact panels.
+- Search, message swiping, regeneration, streaming, and focus-aware behavior.
+- Low-performance mode for reduced UI blur and paint cost.
+
+## Core Features
+
+| Area | Features |
 | :--- | :--- |
-| **🧠 Smart Brainstorming** | Ask for plot twists, scene analysis, or character psychological breakdowns without breaking your RP flow. |
-| **🎭 Character Editor** | Create characters from scratch or edit existing cards (description, personality, first messages, etc.) directly in the UI. |
-| **📚 AI Lorebook Manager** | Command the AI to draft, edit, or delete Lorebook entries based on the chat. Review changes via a Diff-viewer before applying. |
-| **🎯 Surgical Context** | Hand-pick specific messages from your chat history to feed into the Copilot's context payload. |
-| **👻 Ghost Mode** | Make the Copilot window semi-transparent and completely click-through so it never gets in your way. |
-| **🎨 Deep Customization** | Built-in theme engine with color pickers, blur effects, and import/export capabilities. |
-| **📂 Advanced Sessions** | Keep multiple separate Copilot conversations per chat, including auto-deleting temporary sessions. |
+| **Copilot chat** | Independent sessions, streaming responses, message swipes, regeneration, favorites, and copy/edit controls. |
+| **Context control** | Recent-message slider, exact message picker, lorebook inclusion controls, character/persona data, author notes, system prompts, and raw payload inspection. |
+| **Lorebook tools** | Browse and edit lorebooks, review AI proposals, compare diffs, override keyword activation, and track entries used in context. |
+| **Character tools** | Create or edit character cards, descriptions, personality, scenario, greetings, tags, and alternate messages. |
+| **Chat editing** | Propose bulk modifications or removals to chat message ranges and review changes before applying them. |
+| **Attachments** | Add text files and images, view attachments, and use supported vision or image-captioning workflows. |
+| **Statistics** | Track messages, regeneration, active sessions, lorebook edits, and token usage across configurable time ranges. |
+| **Theming** | Presets, custom colors, transparency, blur, optional backgrounds, and theme import/export. |
 
----
+## Context Inspector
 
-## 📸 Visual Tour & Features
+The request inspector shows the final context assembled for a Copilot request. It is organized into categories, making it easier to verify:
 
-Let's take a look under the hood. Here is what ST-Copilot brings to your SillyTavern experience:
+- Which conversation messages are included.
+- Which character, persona, and narrative fields are active.
+- Which lorebook entries are injected.
+- Which optional integrations contributed continuity data.
+- How the prompt, payload, and limits affect the outgoing request.
 
-### 1. The Command Center
-![Copilot Chat Interface](Assets/Github/CopilotPaint.png)
+## Character Description Editor
 
-This is your main hub. It functions completely independently of your main chat, packed with tools to control exactly how the AI sees your story.
+Character and persona description editing uses one editable content surface. Markdown markers remain in the source text while emphasis and bullet formatting are displayed inside the editor. Search matches can be navigated with previous/next controls and match counts remain available.
 
-**Top Bar Controls:**
-*   **Search:** Instantly find past brainstorming ideas or lore discussions with `Ctrl+F`.
-*   **Ghost Mode:** Toggle window transparency and click-through functionality on the fly so it never blocks your view.
-*   **Settings:** Quick access to deep configuration, themes, and API routing.
-
-**Chat & Context Tools:**
-*   **Sessions Control:** Seamlessly switch between different brainstorming sessions, rename them, or create auto-deleting temporary ones to keep things organized.
-*   **ST Messages Slider (CTX):** Dynamically adjust exactly how many recent messages from your main RP are sent to Copilot's memory.
-*   **Lorebooks:** One-click access to the dedicated Lorebook Manager to tweak world info or review AI-proposed changes.
-*   **Payload (Message Picker):** Don't want to use the slider? Hand-pick specific messages from your chat history to feed into the Copilot's context payload, ignoring everything else.
-
-**Bottom Action Bar:**
-*   **Raw Context:** A transparent inspector that shows you the exact raw text and JSON payload being sent to the API. Perfect for prompt engineers.
-*   **Msg Regen:** Quickly force the AI to regenerate its last response if you didn't like the ideas it gave you.
-*   **Quick Prompts:** Click the lightning bolt to reveal your custom shortcut buttons (like "Analyze", "Ideas", or "Summary") and speed up your workflow.
-
-> **Wait, does it just write the story for me?**
-> Not at all! ST-Copilot is strictly Out-Of-Character (OOC). Its system prompt explicitly forbids it from generating dialogue or actions for you or the main character. It's your sounding board, not your replacement.
-
-### 2. Deep Configuration & Profiles
-![Global Settings](Assets/Github/SettingsGlobal.png)
-
-You have total control over how Copilot behaves. 
-*   **Connection Routing:** Don't want to waste expensive API tokens on brainstorming? Route ST-Copilot to a completely different API profile (e.g., a cheaper local model) while your main RP uses your premium API.
-*   **Context Inclusions:** Choose exactly what Copilot sees: System Prompts, Author's Notes, Character Cards, or User Personas.
-*   **Profiles:** Bind specific Copilot configurations to specific Characters or Chats.
-
-> **What if I only want specific settings for one specific chat?**
-> We've got you covered. The **Session Overrides** tab allows you to temporarily alter settings (like context depth or max tokens) just for the active Copilot session without touching your global defaults.
-
-### 3. Worldbuilding on Autopilot (Lorebook Manager)
-![Lorebook Manager - Editor](Assets/Github/LB.png)
-
-The crown jewel of ST-Copilot. A dedicated UI for managing your World Info.
-*   View all active lorebooks (Global, Character, or Chat-specific).
-*   Edit entries, triggers, and content on the fly.
-*   **AI-Edits:** Ask Copilot to "Create a lorebook entry about the city we just entered." It will generate a Proposal Card in the chat. You can review the diff, edit the text inline, and apply it directly to your ST Lorebook with one click!
-
-Stop guessing if the AI knows about a lorebook entry.
-*   **Visual Indicators:** See exactly which entries were injected into Copilot's last API request (marked with an "in context" badge).
-*   **Manual Overrides:** Force an entry to ALWAYS be included in Copilot's context, or NEVER be included, overriding SillyTavern's default keyword triggers.
-
-> **Does Copilot automatically know my lore?**
-> Yes! By default, "Auto-keywords" is ON. Copilot will scan your recent chat history and automatically inject relevant lorebook entries into its own memory, just like the main ST chat does.
-
-### 4. Lightning-Fast Quick Prompts
-![Quick Prompts](Assets/Github/Settings_QuickPrompts.png)
-
-Tired of typing *"Summarize everything that has happened so far"*? 
-Create your own **Quick Prompts**. Pick an icon, write the prompt (macros like `{{char}}` and `{{user}}` are supported!), and reorder them to your liking. They will appear as clickable chips right above your chat input.
-
-### 5. Surgical Context Picking
-![Pick Context Messages](Assets/Github/MsgsPayload.png)
-
-Sometimes a slider isn't enough. If you want Copilot to focus on a specific past event, use the **Pick Context Messages** feature. 
-Select exact messages from your RP history. ST-Copilot will completely ignore the rest of the chat and build its context *only* from the messages you checked.
-
-### 6. Usage Statistics
-![Statistics](Assets/Github/Settings_Stats.png)
-
-For the data nerds out there. ST-Copilot tracks your usage across all sessions.
-*   Track Messages, Regenerations, Active Sessions, and Lorebook Edits.
-*   View beautifully rendered, interactive SVG graphs of your Token Input and Output.
-*   Filter stats Globally, by Character, or by specific Chat over 30 days, 12 weeks, or even years.
-
-### 7. Transparent Payload Inspector
-![Raw Context Payload](Assets/Github/RawContextPayload.png)
-
-Ever wonder exactly what is being sent to the API? Click the payload button to see the raw text (Formatted) or JSON structure being sent to the AI. Total transparency for prompt engineers.
-
-### 8. Make It Yours (Theme Engine)
-![Theme Settings](Assets/Github/Settings-InterfaceTheme.png)
-
-A fully integrated, highly detailed theme editor.
-*   Choose from gorgeous presets like *Dark Sky*, *Glass*, *Hacker*, or *Native ST*.
-*   Use the integrated interactive color picker (with alpha/transparency support) to tweak every single background, border, and accent color.
-*   Export your themes to JSON and share them, or import themes from the community.
-
----
+When saving or constructing prompts, the implementation reads the plain-text source rather than generated highlight markup.
 
 ## Installation
 
-1. Open SillyTavern and navigate to the **Extensions** menu (the plug icon).
-2. Click **Install Extension** and paste the link to this repository.
-3. Refresh SillyTavern.
-4. Click the new **ST-Copilot** button (robot icon) in your extensions menu, or use the default hotkey (`Alt+Shift+C`) to open the interface!
+1. Open SillyTavern and enter the **Extensions** menu.
+2. Choose **Install Extension**.
+3. Enter:
 
----
+   ```text
+   https://github.com/haruny8/ST-Copilot
+   ```
 
-## 📜 Changelog History
+4. Restart or refresh SillyTavern.
+5. Open ST-Copilot from the Extensions menu or use `Alt+Shift+C`.
 
-### V2.7.2
-*   **Shortcuts Overlay:** Added a dedicated "Shortcuts" configuration window in the settings panel for better accessibility.
-*   **Context-Aware Search:** Improved the search shortcut logic; it now triggers exclusively when the Copilot window is focused to prevent global key conflicts.
-*   **Character Factory Fixes:** Fixed critical bugs related to character creation and data integrity.
-*   **Asset Optimization:** Optimized background storage and handling for faster load times and reduced memory usage.
+To update an existing install, use SillyTavern's extension update mechanism or pull the latest changes from this fork.
 
-### V2.7.1
-*   **Character Tagging:** Added the ability to modify the "tags" field for already existing characters.
-*   **Low Performance Mode:** Introduced a new toggle to optimize resource usage on lower-end hardware.
-*   **Session Stability:** Completely overhauled the session saving system to prevent spontaneous session loss and data corruption.
-*   **General Optimization:** Improved core logic for better performance and overall stability. Fixed AI Generation errors.
+## Configuration
 
-### V2.7.0
-*   **Proposed Chat Edits:** A powerful new way to bulk-modify, delete, or hide message ranges. Just ask Copilot to "change the name Elara to Sarah in the last 10 messages" or "hide all mentions of the tavern."
-*   **File Attachments & Vision:** Directly upload text files and images to Copilot. Features an internal viewer and supports both direct vision models and the Image Captioning extension.
-*   **Message Swiping:** Copilot responses now support regeneration and swipes, allowing you to navigate through different iterations of a reply.
-*   **Multimedia Backgrounds:** Customize the Copilot interface with image or video backgrounds (local or URL) including adjustable dimming for better readability.
-*   **Character AI Enhancements:** Added support for the **tags** field during character creation and significantly improved generation prompts (credits to @realevernever).
-*   **Advanced Overrides & Sync:** Lorebook, Character, and Chat AI settings are now fully synced with Configuration Profiles and accessible via Session Overrides.
-*   **UX Improvements:** Added an "Always Off" state for Lorebooks, sender-based group selection in the Context Picker, and focus-aware completion sounds.
-*   **Refinements:** Optimized connection profile switching and fixed theme compatibility for list markers and hidden messages.
+Open the ST-Copilot settings window to configure:
 
-<details>
-<summary><b>Previous Updates (v1.7.0 - v2.5.1)</b></summary>
+- API/profile routing and generation options.
+- Context depth and included SillyTavern data.
+- Lorebook and location/continuity integrations.
+- Character and session overrides.
+- Prompt presets and Quick Prompts.
+- Theme, window, performance, and notification behavior.
 
-### V2.5.1
-*   **Continue Button:** Added a dedicated button to continue the last Copilot message.
-*   **Debug File Support:** You can now save a full debug log from the settings menu to help with troubleshooting. *Note: Export the log before refreshing the page, as it clears on reload.*
-*   **Streaming Scroll Fix:** Users can now scroll up to read previous messages without being snapped back to the bottom while the AI is streaming.
-*   **Fixes:** Implemented a potential fix for the "profile not found" error.
+Settings can be defined globally and overridden for individual Copilot sessions where supported.
 
-### V2.5.0
-*   **Massive Token Optimization:** Completely overhauled the "Proposed Changes" system. Instead of rewriting entire text blocks, it now uses a smart search-and-replace method, reducing token consumption by over 80%! *(Huge thanks to @Steel-skull on GitHub!)*
-*   **Character Card Creator & Editor:** You can now create characters entirely from scratch or edit existing card fields (Description, Personality, Scenario, First Message, Alternate Greetings, and more) directly inside the extension.
-*   **Robust Parsing:** Significantly improved parsing logic for "proposed changes" blocks to successfully apply edits even if the AI makes formatting mistakes.
-*   **Session Export & Import:** Easily back up, share, or transfer your sessions. Under-the-hood session saving has also been rewritten to be much more efficient.
-*   **UI, Sounds & Polish:** Added a generation-complete sound notification, a soothing "wobble" physics effect when dragging windows, smooth interactive chart animations in Stats, and new Streaming modes (Auto, Force On, Force Off).
-*   **Lorebook Updates:** Added a "constant" parameter for proposed changes, and reorganized settings by moving the AI Edit and Keytrigger toggles to the main Settings window.
-*   **Mobile & Bug Fixes:** The Enter key on mobile keyboards now correctly inserts line breaks instead of sending messages. Fixed mobile UI headers, resolved user message duplication bugs, and redesigned system message outputs.
-*   *Note: The default Lorebook AI Edit prompt has been updated. Please reset your prompt to default in the settings to ensure compatibility!*
+## Compatibility and Maintenance
 
-### V2.3.0
-*   **Stream Support:** Added streaming support so you can see generations in real-time.
-*   **Reasoning Blocks:** Added native display support for Reasoning blocks.
-*   **Regex Support:** Clean up formatting and fluff from chat messages included in the context using regex.
-*   **Preset Customization:** Added the ability to modify QuickPrompts and SystemPrompts (SystemPrompts are now handled via session overrides).
-*   **Favorite Messages:** You can now mark specific messages as Favorites.
-*   **In-App Changelog:** A new window to easily keep track of updates and features directly within the UI.
-*   Improved and fixed the default prompt used for Lorebook editing.
-*   Fixed a bug where Lorebook entries would incorrectly remain in the context after being disconnected from the chat or character.
-*   Fixed message numbering in the Chat Context Picker (now 0 to N) to properly match ST's native numbering.
+This repository is an actively modified fork and does not mirror the latest upstream 3.x source tree. Its current codebase and manifest identify the extension as version `2.7.5`.
 
-###  V2.0.0: Massive Update
-The **V2.0.0** update is now live. While this update heavily improves how Copilot handles your lore and context, it also brings a massive wave of highly requested QoL improvements.
+Changes in this fork focus on:
 
-**Major Features**
-- **Messages Payload:** Handpick specific messages from the chat history and feed them directly to the AI.
-- **Quick Prompts:** Fully customizable prompt buttons with emoji icons.
-- **Ghost Mode:** Copilot can now become semi-transparent and completely click-through.
-- **Expanded Context Awareness:** Context now includes the *Character's Note* and *Example of Dialogue*, and respects *Character Settings Overrides*.
-- **Temporary Sessions:** Create sessions that automatically delete themselves when you switch.
+- Better context transparency and continuity controls.
+- Character editing and mobile overlay reliability.
+- Window viewport handling and responsive layout.
+- Session and payload efficiency.
+- Native prompt management.
+- Fork-specific fixes and small workflow improvements.
 
-**UI & Polish**
-- **Save Without Generating:** Edit a user message and "Save" without forcing a regeneration.
-- **Mobile Improvements:** Responsive window resizing tailored for mobile devices.
-- **Usage Stats:** A new interactive Statistics window.
-- **HTML & Formatting:** Added HTML support, and introduced clean connecting lines for bulleted lists.
-- The Floating Icon dynamically adapts to your UI theme.
-- Dismiss System Notifications after handling proposed Lorebook changes.
+## Development
 
-**Bug Fixes**
-- Reworked text formatting (especially nested bulleted lists).
-- Fixed a logic bug where dismissed Lorebook proposals would incorrectly append to the end of the chat.
-- Fixed dialog windows disappearing if the mouse was released outside the window.
-- Fixed the floating icon randomly disappearing on mobile.
+This is a browser extension loaded directly by SillyTavern. Its main entry points are:
 
-### V1.9.0
-*   **Integrated Settings Window:** Dedicated settings UI for seamless adjustments.
-*   **Session-Specific Configuration:** Override global settings for individual sessions.
-*   **Dynamic Context Scaling:** The CTX slider dynamically adjusts its range based on chat length.
-*   **Advanced In-Chat Search:** Quickly locate specific information (`Ctrl + F`).
-*   **Theme Portability:** Import and Export custom themes as JSON.
-*   **New Theme:** Added the "Dark Sky" preset.
+- `index.js` — extension initialization and event wiring.
+- `api.js` / `session.js` — request assembly and session state.
+- `features/` — Character, Lorebook, Chat Edit, Stats, and prompt features.
+- `ui/` — chat, settings, prompt manager, widgets, and window UI.
+- `css/` and `main.css` — fork-specific layout and theme styling.
 
-### V1.7.2
-*   **Comfortable Color Picker:** Choose colors natively without leaving the app.
-*   **Default Colors:** Individually reset specific colors to the original theme defaults.
-*   **Resizable edit window:** You can now manually resize the "content" window in the Lorebook Manager.
-*   Fixed mobile lorebook manager scaling.
+After changing JavaScript or CSS, reload SillyTavern completely before validating behavior. The Character Manager and expanded description editors should be checked in the actual browser UI, especially editing, paste, selection across wrapped lines, search navigation, save/cancel, and mobile geometry.
 
-### V1.7.1
-*   **Expandable Entry Descriptions:** Click to expand chat entry descriptions.
-*   **Data Protection:** Unsaved changes warnings when switching profiles.
-*   **Lorebook Dropdowns:** Individual Lorebook selection dropdowns for each entry proposal.
-*   **New Macro:** Added `{{active_lorebooks}}` support.
-*   Context tracks when you accept/reject entries.
+## Original Project
 
-### V1.7.0
-*   **The AI Lorebook Management (AI-Edit):** Copilot AI now actively assists in world-building.
-*   **Interactive Proposals:** AI generates Proposal Cards to review, edit, or reject changes via a Diff View modal.
-*   **Lorebook Manager UI:** Manual overrides, Auto-Keywords, and Active Indicators.
-*   **String Trimming:** Automatically remove specific tags (like `<think>` blocks) from AI responses.
-*   **Persistent Icon:** Keep the floating dock icon visible at all times.
-</details>
+The original upstream project is maintained at [Supker/ST-Copilot](https://github.com/Supker/ST-Copilot).
 
----
-*Built with ❤️ for the SillyTavern community by Quren.*
+## License
+
+MIT — see [LICENSE](LICENSE).
