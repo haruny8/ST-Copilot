@@ -732,7 +732,7 @@ function _getSystemInspectorRows(raw, blockId, preset) {
             body = `<pre class="scp-ctx-pre">${_highlightContextText(content, false)}</pre>`;
         }
         const category = isPreset ? 'preset' : ['character', 'persona'].includes(section.className) ? 'character' : 'core';
-        return [{ ...section, text, body, category,
+        return [{ ...section, text, body, category, role: 'system',
             children: isPreset ? preset?.entries.filter(entry => entry.isSection) : null }];
     });
 }
@@ -749,6 +749,7 @@ const _formatContextCount = count => count.toLocaleString();
 const _contextBadge = (count, unit = '') => `<span class="scp-ctx-token" title="Estimated text tokens">~${_formatContextCount(count)}${unit}</span>`;
 
 export function buildContextInspectorHTML(messages) {
+    let chatMessageIndex = 0;
     const rows = messages.flatMap((msg, idx) => {
         const parts = Array.isArray(msg.content) ? msg.content : [{ type: 'text', text: msg.content || '' }];
         const text = parts.filter(part => part.type === 'text').map(part => part.text).join('\n');
@@ -762,8 +763,13 @@ export function buildContextInspectorHTML(messages) {
         const extension = kind && !isRoleplay && kind !== 'acknowledgment';
         const count = isRoleplay ? text.match(/^<roleplay_context (?:picked|last)_messages="(\d+)"/m)?.[1] : null;
         const name = isRoleplay ? `${kind}${count ? ` (${count} msgs)` : ''}` : extension ? kind : (_CTX_ROLES[role] || 'Message');
-        return [{ id, text, label: `${name} #${idx}`, className: extension ? 'extension' : isRoleplay ? 'roleplay' : (Object.hasOwn(_CTX_ROLES, role) ? role : 'user'),
-            category: extension ? 'extension' : kind ? 'core' : 'history',
+        const showRole = Boolean(extension || isRoleplay);
+        const showIndex = !showRole && kind !== 'acknowledgment' && ['user', 'assistant'].includes(role);
+        const messageNumber = showIndex ? ++chatMessageIndex : null;
+        const label = kind === 'acknowledgment' ? `${name} #0` : showIndex ? `${name} #${messageNumber}` : name;
+        return [{ id, text, label, role: showRole ? role : null,
+            className: extension ? 'extension' : isRoleplay ? 'roleplay' : (Object.hasOwn(_CTX_ROLES, role) ? role : 'user'),
+            category: extension ? 'extension' : isRoleplay ? 'core' : 'history',
             body: `<pre class="scp-ctx-pre">${_highlightContextText(raw, false)}</pre>` }];
     });
     const lengths = { preset: 0, character: 0, core: 0, extension: 0, history: 0 };
@@ -782,20 +788,29 @@ export function buildContextInspectorHTML(messages) {
             while (cards[index + 1]?.className === tone) items += navButton(cards[++index], true);
             navHtml += navGroup(tone === 'module' ? 'Modules' : 'Compatible Extensions', tone, items);
         } else {
+            if (row.category === 'history' && cards[index - 1]?.category !== 'history') {
+                navHtml += '<div class="scp-ctx-nav-divider" aria-hidden="true"></div>';
+            }
             if (row.className === 'roleplay') navHtml += '<div class="scp-ctx-nav-divider" aria-hidden="true"></div>';
             navHtml += navButton(row);
-            if (row.className === 'roleplay') navHtml += '<div class="scp-ctx-nav-divider" aria-hidden="true"></div>';
+            if (row.className === 'roleplay' && cards[index + 1]?.category !== 'history') {
+                navHtml += '<div class="scp-ctx-nav-divider" aria-hidden="true"></div>';
+            }
             for (const child of row.children ?? []) navHtml += navButton({ ...child, className: 'preset' }, true);
         }
     }
-    const bodyHtml = cards.map(row => {
-        const dividerBefore = row.className === 'roleplay'
+    const bodyHtml = cards.map((row, index) => {
+        const dividerBefore = row.className === 'roleplay' ||
+            (row.category === 'history' && cards[index - 1]?.category !== 'history')
+            ? '<div class="scp-ctx-timeline-divider" aria-hidden="true"></div>'
+            : '';
+        const dividerAfter = row.className === 'roleplay' && cards[index + 1]?.category !== 'history'
             ? '<div class="scp-ctx-timeline-divider" aria-hidden="true"></div>'
             : '';
         return `${dividerBefore}<article class="scp-ctx-block scp-ctx-timeline-item scp-ctx-tone-${row.className}" id="${row.id}">
         <span class="scp-ctx-timeline-dot" aria-hidden="true"></span>
-        <div class="scp-ctx-block-header"><span>${escHtml(row.label)}</span>${_contextBadge(_estimateContextTokens(row.text.length), ' tokens')}</div>
-        <div class="scp-ctx-block-body">${row.body}</div></article>${row.className === 'roleplay' ? '<div class="scp-ctx-timeline-divider" aria-hidden="true"></div>' : ''}`;
+        <div class="scp-ctx-block-header"><div class="scp-ctx-block-heading"><span>${escHtml(row.label)}</span>${row.role ? `<span class="scp-ctx-token">role: ${escHtml(row.role)}</span>` : ''}</div>${_contextBadge(_estimateContextTokens(row.text.length), ' tokens')}</div>
+        <div class="scp-ctx-block-body">${row.body}</div></article>${dividerAfter}`;
     }).join('');
     const legend = categories.map(({ key, label, count }) => `<li class="scp-ctx-category-${key}"><span>${label}</span> <strong>${_formatContextCount(count)}</strong> · ${(count / total * 100).toFixed(1)}%</li>`).join('');
     const bar = categories.map(({ key, count }) => `<span class="scp-ctx-category-${key}" style="flex-grow:${count}"></span>`).join('');

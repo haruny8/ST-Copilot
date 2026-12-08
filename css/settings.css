@@ -286,7 +286,6 @@
 }
 
 .scp-sp-ov-clear:disabled { opacity: 0.22; cursor: default; }
-.scp-sp-ov-clear[data-ovkey="includeSystemPrompt"]:disabled { visibility: hidden; }
 .scp-sp-ov-clear.active { color: #ffb432; border-color: rgba(255,180,50,0.4); background: rgba(255,180,50,0.08); }
 
 .scp-sp-ov-label { transition: color 0.15s; }
