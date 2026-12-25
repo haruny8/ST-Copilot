@@ -263,12 +263,11 @@
 }
 
 .scp-sp-ov-wrap-col {
-    display: flex; flex-direction: column; gap: 4px;
-    align-items: stretch;
+    display: flex; align-items: center; gap: 6px;
 }
 
-.scp-sp-ov-wrap-col .scp-sp-ov-clear {
-    align-self: flex-end;
+.scp-sp-ov-wrap-col .scp-sp-textarea {
+    flex: 1; min-width: 0;
 }
 
 .scp-sp-ov-clear {
