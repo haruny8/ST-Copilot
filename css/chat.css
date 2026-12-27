@@ -622,7 +622,7 @@ details.scp-reasoning-block[open] .scp-reasoning-summary::before { transform: ro
         width: 30px !important;
         height: 30px !important;
         padding: 4px !important;
-        z-index: 9000 !important;
+        z-index: 900 !important;
         background: rgba(30, 25, 41, 0.9) !important;
         border: 1px solid rgba(90, 83, 120, 0.9) !important;
         border-radius: 50% !important;

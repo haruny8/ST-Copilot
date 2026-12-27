@@ -57,7 +57,7 @@ import {
     getPendingAttachments, processAttachmentsBeforeSend, addAttachments, _fileToDataUrl,
 } from '../features/feature-attachments.js';
 import {
-    scrollToBottom, resetUserScrolledUp, resetRenderedHistory, isSearchOpen, openSearch,
+    scrollToBottom, resetUserScrolledUp, resetRenderedHistory, isSearchOpen, openSearch, closeSearch,
 } from '../ui/ui-chat.js';
 
 // ── Injected forward deps (see header note) ────────────────────────────────
@@ -1089,7 +1089,7 @@ export function makeIconDraggable(iconTarget) {
         if (dragging) {
             dragging = false;
         } else {
-            toggleVisibility();
+            requestAnimationFrame(() => toggleVisibility());
         }
     });
 
@@ -1583,6 +1583,7 @@ export function minimize() {
 }
 
 export function restoreFromMinimize() { 
+    closeSearch();
     const s = getSettings(); 
     s.minimized = false; 
     getWindowEl().style.display = 'flex'; 
@@ -1607,6 +1608,7 @@ export function hideWindow() {
 export function showWindow() {
     const s = getSettings(); 
     if (!s.enabled) { toastr.warning('ST-Copilot is disabled.', EXT_DISPLAY); return; }
+    closeSearch();
     s.windowVisible = true; 
     s.minimized = false;
     getWindowEl().style.display = 'flex';
